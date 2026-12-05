@@ -27,6 +27,7 @@ static NSString *const agentIdentifier = @"nl.emieljanson.FotoBudget";
 @property(nonatomic, strong) NSTextField *loginMessage;
 @property(nonatomic, strong) NSSwitch *automatic;
 @property(nonatomic, strong) NSSwitch *login;
+@property(nonatomic, strong) NSPopUpButton *intervalPicker;
 @property(nonatomic, strong) NSSwitch *updates;
 @property(nonatomic, strong) NSButton *checkUpdates;
 @property(nonatomic, strong) NSButton *access;
@@ -161,7 +162,7 @@ static NSString *const agentIdentifier = @"nl.emieljanson.FotoBudget";
     [self.targetPicker addItemWithTitle:@"Checking…"];
     self.automatic = [self miniSwitch:@"Optimize storage" action:@selector(changeAutomatic:)];
     self.automatic.enabled = NO;
-    self.automatic.toolTip = @"Automatically check local Photos storage every five minutes.";
+    self.automatic.toolTip = @"Automatically check local Photos storage on the schedule set in Options.";
     self.around = [self label:@"Around" secondary:YES];
     self.around.hidden = YES;
     NSBox *storage = [self group:@[
@@ -209,12 +210,24 @@ static NSString *const agentIdentifier = @"nl.emieljanson.FotoBudget";
     self.optionsPanel.title = @"Photos Storage Options";
     self.login = [self miniSwitch:@"Start at login" action:@selector(changeLogin:)];
     self.updates = [self miniSwitch:@"Automatic updates" action:@selector(changeUpdates:)];
+    self.intervalPicker = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    self.intervalPicker.font = [NSFont systemFontOfSize:13];
+    self.intervalPicker.target = self;
+    self.intervalPicker.action = @selector(changeInterval:);
+    self.intervalPicker.accessibilityLabel = @"Check interval";
+    NSArray<NSNumber *> *seconds = @[@30, @60, @300, @900];
+    NSArray<NSString *> *names = @[@"30 seconds", @"1 minute", @"5 minutes", @"15 minutes"];
+    for (NSUInteger i = 0; i < seconds.count; i++) {
+        [self.intervalPicker addItemWithTitle:names[i]];
+        self.intervalPicker.lastItem.tag = seconds[i].integerValue;
+    }
     self.checkUpdates = [self button:@"Check for Updates…" action:@selector(checkForUpdates:)];
     self.checked = [self label:@"Not checked yet" secondary:YES];
     self.checked.font = [NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightRegular];
     NSBox *settings = [self group:@[
         [self setting:@"Start at login" control:self.login],
         [self setting:@"Automatic updates" control:self.updates],
+        [self setting:@"Check every" control:self.intervalPicker],
         [self setting:@"Photos Storage" control:self.checkUpdates],
         [self setting:@"Last checked" control:self.checked]
     ]];
@@ -222,7 +235,7 @@ static NSString *const agentIdentifier = @"nl.emieljanson.FotoBudget";
     self.loginMessage.hidden = YES;
     self.details = [self label:@"" secondary:YES];
     self.details.font = [NSFont systemFontOfSize:12];
-    NSTextField *explanation = [self label:@"Checks every five minutes, even with System Settings closed. Only removable local copies are freed. Your photo library is never deleted." secondary:YES];
+    NSTextField *explanation = [self label:@"Checks on the schedule above, even with System Settings closed. Only removable local copies are freed. Your photo library is never deleted." secondary:YES];
     explanation.font = [NSFont systemFontOfSize:12];
     self.refresh = [self button:@"Check Now" action:@selector(checkNow:)];
     NSButton *open = [self button:@"Open Photos" action:@selector(openPhotos:)];
@@ -405,6 +418,7 @@ static NSString *const agentIdentifier = @"nl.emieljanson.FotoBudget";
 }
 - (void)changeAutomatic:(id)sender { (void)sender; [self send:@"setAutomatic" value:nil enabled:@(self.automatic.state == NSControlStateValueOn)]; }
 - (void)changeLogin:(id)sender { (void)sender; [self send:@"setLogin" value:nil enabled:@(self.login.state == NSControlStateValueOn)]; }
+- (void)changeInterval:(id)sender { (void)sender; [self send:@"setInterval" value:@(self.intervalPicker.selectedItem.tag) enabled:nil]; }
 - (void)changeUpdates:(id)sender { (void)sender; [self send:@"setUpdates" value:nil enabled:@(self.updates.state == NSControlStateValueOn)]; }
 - (void)checkForUpdates:(id)sender { (void)sender; [self send:@"checkForUpdates" value:nil enabled:nil]; }
 - (void)checkNow:(id)sender { (void)sender; [self send:@"refresh" value:nil enabled:nil]; }
@@ -449,6 +463,8 @@ static NSString *const agentIdentifier = @"nl.emieljanson.FotoBudget";
     self.automatic.state = [state[@"automatic"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
     self.login.state = [state[@"loginEnabled"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
     self.updates.state = [state[@"automaticUpdates"] boolValue] ? NSControlStateValueOn : NSControlStateValueOff;
+    NSInteger interval = [state[@"checkInterval"] integerValue] ?: 300;
+    [self.intervalPicker selectItemWithTag:interval];
     self.updates.enabled = alive && state[@"automaticUpdates"] != nil;
     self.checkUpdates.enabled = alive && [state[@"canCheckForUpdates"] boolValue];
     self.loginMessage.stringValue = state[@"loginMessage"] ?: @"";

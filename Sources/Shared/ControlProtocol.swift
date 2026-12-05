@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 enum ControlAction: String, Codable, Sendable {
-    case setLimit, setAutomatic, setLogin, refresh, grantLibrary, grantPrefetch, grantPhotosStatus, openPhotos, showSetup, checkForUpdates, setUpdates
+    case setLimit, setAutomatic, setLogin, refresh, grantLibrary, grantPrefetch, grantPhotosStatus, openPhotos, showSetup, checkForUpdates, setUpdates, setInterval
 }
 
 enum PhotosStatusAccess: String, Codable, Sendable {
@@ -21,6 +21,7 @@ struct ControlRequest: Codable, Sendable {
         guard version == 1, sentAt.isFinite, sentAt <= now + 60, sentAt >= now - 300 else { return false }
         switch action {
         case .setLimit: return value.map { $0.isFinite && $0 >= 20 && $0 <= 100_000 } == true && enabled == nil
+        case .setInterval: return value.map { $0.isFinite && $0 >= 30 && $0 <= 3600 } == true && enabled == nil
         case .setAutomatic, .setLogin, .setUpdates: return enabled != nil && value == nil
         default: return value == nil && enabled == nil
         }
@@ -36,6 +37,7 @@ struct AgentState: Codable, Sendable {
     var checkCount = 0
     var busy = false
     var limitGB = 30.0
+    var checkInterval = 300.0
     var automatic = false
     var loginEnabled = false
     var loginNeedsApproval = false
