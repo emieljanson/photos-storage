@@ -34,6 +34,10 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
     }
     private var limitGB: Double { defaults.double(forKey: "limitGB") }
     private var automatic: Bool { defaults.bool(forKey: "automatic") }
+    private var checkInterval: TimeInterval {
+        let value = defaults.double(forKey: "checkInterval")
+        return value >= 30 && value <= 3600 ? value : 300
+    }
     private var helper: String { Bundle.main.path(forAuxiliaryExecutable: "FotoBudgetCacheHelper") ?? "" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -49,7 +53,7 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
-        defaults.register(defaults: ["limitGB": 30.0, "automatic": false])
+        defaults.register(defaults: ["limitGB": 30.0, "automatic": false, "checkInterval": 300.0])
         defaults.set(limitGB.isFinite ? min(100_000, max(20, limitGB)) : 30, forKey: "limitGB")
         restorePrefetchAccess()
         restoreLibraryAccess()
@@ -69,11 +73,7 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
             name: NSWorkspace.didTerminateApplicationNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(receiveCommands(_:)),
             name: ControlInbox.commandNotification, object: nil)
-        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.reconcile(rounds: 1, allowPurge: self?.automatic == true, scheduled: true)
-            }
-        }
+        scheduleTimer()
         publish()
         receiveCommands(nil)
         reconcile(rounds: 1, allowPurge: automatic)
@@ -202,10 +202,20 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
         setupController?.model.error = message
     }
 
+    private func scheduleTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: checkInterval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.reconcile(rounds: 1, allowPurge: self?.automatic == true, scheduled: true)
+            }
+        }
+    }
+
     private func publish() {
         state.updatedAt = Date().timeIntervalSince1970
         state.limitGB = limitGB
         state.automatic = automatic
+        state.checkInterval = checkInterval
         state.busy = busy
         state.loginEnabled = SMAppService.mainApp.status == .enabled
         state.loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
@@ -253,6 +263,10 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
             defaults.set(enabled, forKey: "automatic")
             revision += 1
             reconcile(rounds: 1, allowPurge: enabled, queueIfBusy: true)
+        case .setInterval:
+            guard let value = command.value else { return }
+            defaults.set(value.rounded(), forKey: "checkInterval")
+            scheduleTimer()
         case .setLogin:
             if let enabled = command.enabled { setLoginEnabled(enabled) }
         case .refresh: reconcile(rounds: 0, allowPurge: false)
@@ -480,7 +494,7 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
         pendingRequest = nil
         if code == "helper_timeout" {
             status = automatic
-                ? "macOS is not responding yet. Monitoring stays on and will retry in five minutes."
+                ? "macOS is not responding yet. Monitoring stays on and will retry on the next scheduled check."
                 : "macOS is not responding yet. Try again later or enable automatic monitoring."
             return
         }

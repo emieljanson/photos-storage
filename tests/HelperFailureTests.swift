@@ -74,7 +74,7 @@ let controller = FailureHarness()
 controller.defaults.set(true, forKey: "automatic")
 controller.stopOnError(timeout.failureCode)
 expect(controller.automatic, "A temporary helper timeout must keep automatic monitoring enabled")
-expect(controller.status.contains("five minutes"), "A timeout must explain the scheduled retry")
+expect(controller.status.contains("next scheduled check"), "A timeout must explain the scheduled retry")
 controller.state.cleanupAllowed = true
 controller.stopOnError("icloud_optimization_unverified")
 expect(!controller.automatic && !controller.state.cleanupAllowed,

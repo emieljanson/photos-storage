@@ -24,7 +24,7 @@
 
 - **Choose a target.** See how much space Photos uses locally and choose an amount from 20 GB.
 - **Keep it in Settings.** A small native pane, with no menu bar or Dock icon.
-- **Let it run.** Background monitoring continues every five minutes, even after System Settings closes.
+- **Let it run.** Background monitoring continues (every five minutes by default; 30 seconds to 15 minutes in Options), even after System Settings closes.
 
 The target is approximate. The Photos catalog, requested downloads, and temporary
 files can take it above the amount you choose.
