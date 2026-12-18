@@ -653,8 +653,10 @@ final class PhotosStorageAgent: NSObject, NSApplicationDelegate {
             }
             let userTarget = UInt64(self.limitGB * 1_000_000_000)
             let result: CacheReply
-            // Keep the second measurement near the target and after every cleanup.
-            if !attemptedPurge, current.usedBytes <= userTarget,
+            // A scheduled read-only check already has a fresh snapshot.
+            if scheduled && !allowPurge && !attemptedPurge {
+                result = current
+            } else if !attemptedPurge, current.usedBytes <= userTarget,
                userTarget - current.usedBytes >= self.chunk,
                current.freeBytes >= self.workingSpace + self.chunk {
                 result = current
